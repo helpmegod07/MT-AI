@@ -24,6 +24,9 @@ export default function AIChatInterface() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
 
+  // Initialize tRPC mutation
+  const chatMutation = trpc.ai.chat.useMutation();
+
   // Initialize Web Speech API
   useEffect(() => {
     const SpeechRecognition = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
@@ -81,9 +84,10 @@ export default function AIChatInterface() {
   const handleSendMessage = async () => {
     if (!inputText.trim() || !user) return;
 
+    const messageText = inputText;
     const userMessage: Message = {
       id: Date.now().toString(),
-      text: inputText,
+      text: messageText,
       sender: 'user',
       timestamp: new Date(),
     };
@@ -94,10 +98,9 @@ export default function AIChatInterface() {
     setEmotion('thinking');
 
     try {
-      // Call AI to generate response
-      // TODO: Implement AI chat endpoint
-      const response = await (trpc as any).ai.chat.mutate({
-        message: inputText,
+      // Call AI to generate response using tRPC mutation
+      const response = await chatMutation.mutateAsync({
+        message: messageText,
         conversationHistory: messages.map((m) => ({
           role: m.sender === 'user' ? 'user' : 'assistant',
           content: m.text,
@@ -131,6 +134,15 @@ export default function AIChatInterface() {
     } catch (error) {
       console.error('Error sending message:', error);
       setEmotion('idle');
+
+      const errorMessage: Message = {
+        id: (Date.now() + 2).toString(),
+        text: 'Sorry, I encountered an error. Please try again.',
+        sender: 'ai',
+        timestamp: new Date(),
+      };
+
+      setMessages((prev) => [...prev, errorMessage]);
     } finally {
       setIsLoading(false);
     }
